@@ -216,7 +216,7 @@
     </div></header>
 
     <section class="multi-workspace" id="multi-root" aria-label="Cálculo avanzado de OP y bobinas">
-      <p class="multi-muted" id="motor-version">Calculadora de producción · versión 5.1.35</p>
+      <p class="multi-muted" id="motor-version">Calculadora de producción · versión 5.1.36</p>
       <h2>Consumo y devolución de bobinas por OP</h2>
       <section class="machine-toolbar" aria-label="Máquina y numeración">
         <strong id="machine-name">Asigna esta computadora</strong><span id="machine-mode" class="machine-mode">PRUEBAS</span>
@@ -336,7 +336,7 @@
 
   <section id="print-summary" class="print-summary cimagraf-report" aria-label="Rótulos para imprimir"></section>
   <script src="materials.js?v=5.1.12"></script>
-  <script src="record-data.js?v=5.1.34"></script>
+  <script src="record-data.js?v=5.1.36"></script>
   <!-- Motor incluido en HTML para evitar que el navegador ejecute una versión antigua del JS. -->
 <script>
 (() => {
@@ -711,7 +711,7 @@ function show(){
   const group=$('multi-group').value.trim();
   const type=ops.length>1?(rolls.length>1?'Varias OP / varias bobinas':'Varias OP / una bobina'):(rolls.length>1?'Una OP / varias bobinas':'Una OP / una bobina');
   updateWarehouseFigures();
-  result={...r,...identity,group,type,comparisonBasis:'assigned',comparisonMethod:'consumption',savingsInRegister:true,warehouseExpectedKg:$('warehouse-expected').validity.valid&&$('warehouse-expected').value!==''?Number($('warehouse-expected').value):null};
+  result={...r,...identity,group,type,comparisonBasis:'assigned',comparisonMethod:'consumption',savingsInRegister:true,warehouseTotalsInRegister:true,warehouseExpectedKg:$('warehouse-expected').validity.valid&&$('warehouse-expected').value!==''?Number($('warehouse-expected').value):null};
   $('warehouse-comparison').innerHTML=$('warehouse-expected').validity.valid?window.CimagrafRecord.comparisonHTML(result,false):'<p class="multi-alert">La devolución prevista debe estar entre 0 kg y el total despachado.</p>';$('multi-error').hidden=true;$('multi-success').hidden=false;$('multi-breakdown-hint').hidden=true;
   $('multi-success').textContent='Cálculo correcto. La asignación de bobinas es secuencial y no se ha duplicado ningún peso inicial.';
   $('multi-results').hidden=false;
@@ -752,16 +752,17 @@ function renderDeliveryBalance(r=null,shortage=null){
 }
 function buildPrintSummary(r,stamp,archived=false){
  const rows=[];
+ const bobbinName=b=>b.isPlantBalance?window.CimagrafRecord.bobbinName(b):b.id;
  // El motor usa las bobinas en orden. El cierre de cada movimiento es la apertura del siguiente.
  for(const bobbin of r.usedRolls){
   const moves=r.details.filter(d=>d.bobina===bobbin.id);
   const retired=Number(bobbin.scrap??(Number(bobbin.retired||0)+Number(bobbin.corePaper||0)));
   let opening=Number(bobbin.initial),first=true;
-  if(!moves.length)rows.push([r.deductionAllocation==='start-end'?(r.sourceOps?.[0]?.id||'—'):'—',bobbin.id,nf(opening),nf(0),nf(retired),nf(bobbin.left)]);
+  if(!moves.length)rows.push([r.deductionAllocation==='start-end'?(r.sourceOps?.[0]?.id||'—'):'—',bobbinName(bobbin),nf(opening),nf(0),nf(retired),nf(bobbin.left)]);
   for(const move of moves){
    const consumed=Number(move.productiveKg??move.kg);
    const deductions=Number(move.processKg||0)+(r.deductionAllocation==='start-end'?((first?Number(bobbin.retired||0):0)+(move===moves.at(-1)?Number(bobbin.corePaper||0):0)):(first?retired:0));
-   rows.push([move.op,bobbin.id,nf(opening),nf(consumed),nf(deductions),nf(move.saldo)]);
+   rows.push([move.op,bobbinName(bobbin),nf(opening),nf(consumed),nf(deductions),nf(move.saldo)]);
    opening=Number(move.saldo);first=false;
   }
  }
@@ -769,7 +770,7 @@ function buildPrintSummary(r,stamp,archived=false){
  const finalRows=(r.loads??r.usedRolls).map(b=>{
   const used=usedIds.has(b.id);
   const status=!used?'No utilizada':b.left<=1e-9?'Agotada':'Con saldo',balance=used?nf(b.left):'—';
-  return archived?[b.id,status,balance]:[b.id,b.lot||'—',status,balance];
+  return archived?[bobbinName(b),status,balance]:[bobbinName(b),b.lot||'—',status,balance];
  });
  const widths=[...new Set(r.usedRolls.map(b=>b.width))];
  const widthLabel=widths.length===1?nf(widths[0])+' mm':'Varios anchos';
@@ -902,7 +903,7 @@ window.CimagrafArchive={
 <script>window.CimagrafLocalMode=true;</script>
 <script src="machine-registry.js?v=4.16.3"></script>
 <script src="production.js?v=5.1.25"></script>
-<script src="local-store.js?v=5.1.32"></script>
+<script src="local-store.js?v=5.1.36"></script>
 <script src="cloud-excel.js?v=5.1.35"></script>
 <script src="updates.js?v=5.1.35"></script>
 </body>
