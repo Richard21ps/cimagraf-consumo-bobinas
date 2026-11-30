@@ -38,16 +38,25 @@ async function choose(machine){
  if(previous&&!(await previous.isSameEntry(selected)))throw Error('Para continuar el mismo Excel, vuelve a elegir la carpeta registrada: '+previous.name+'.');
  await directory(machine,selected);return selected.name;
 }
+async function savedFolder(machine){
+ return names[machine]?await directory(machine):null;
+}
+async function restoreFolderAccess(folder){
+ // Invocado directamente desde el clic para conservar el gesto del usuario.
+ if(await folder.requestPermission({mode:'readwrite'})!=='granted')
+  throw Error('La carpeta sigue guardada. Para usarla, permite el acceso cuando el navegador lo solicite.');
+ return folder.name;
+}
 async function authorizedFolder(machine){
- if(!names[machine])return null;
- const dir=await directory(machine);
+ const dir=await savedFolder(machine);
  return dir&&await dir.queryPermission({mode:'readwrite'})==='granted'?dir:null;
 }
 async function connect(machine){
- const dir=await authorizedFolder(machine);
- if(!dir)
-  throw Error('Pulsa «Elegir carpeta» y permite el acceso. Luego reintenta el guardado.');
- return dir;
+ const folder=await savedFolder(machine);
+ if(!folder)throw Error('Pulsa «Elegir carpeta» y permite el acceso. Luego reintenta el guardado.');
+ if(await folder.queryPermission({mode:'readwrite'})!=='granted')
+  throw Error('Pulsa «Restaurar acceso a la carpeta» y confirma el permiso. Luego reintenta el guardado.');
+ return folder;
 }
 function library(){
  if(scope.ExcelJS)return Promise.resolve(scope.ExcelJS);
@@ -250,5 +259,5 @@ function create({dir,remember,onWrite=()=>{},renderPDF,loadExcel=library}){
  }
  return {save:job=>recoverLocal(save,job),savePDF:job=>recoverLocal(savePDF,job)};
 }
-scope.CimagrafLocalStore={choose,connect,authorizedFolder,prepareProduction,create};
+scope.CimagrafLocalStore={choose,connect,savedFolder,restoreFolderAccess,authorizedFolder,prepareProduction,create};
 })(typeof window==='undefined'?module.exports:window);

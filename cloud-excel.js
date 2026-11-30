@@ -33,16 +33,23 @@ function completedExcel(){return !running&&excelSaved()&&!pdfSaved()&&job?.saved
 function completedPDF(){return !running&&pdfSaved()&&!excelSaved()&&job?.saved&&job.lockReleased?job:null;}
 const canSaveReceiptPDF=()=>!!completedExcel();
 const canSaveReceiptExcel=()=>!!completedPDF();
-let folderCheck=0;
+let folderCheck=0,folderMachine='',rememberedFolder=null,checkingFolder=false,authorizingFolder=false;
 async function refreshFolder(){
  if(!local)return;
  const chooser=$('local-folder'), machine=window.CimagrafProduction.metadata().machineKey, check=++folderCheck;
+ if(folderMachine!==machine){folderMachine=machine;rememberedFolder=null;}
+ checkingFolder=true;chooser.disabled=true;
+ let folder=null,granted=false;
  try{
-  const folder=await window.CimagrafLocalStore.authorizedFolder(machine);
-  if(check===folderCheck)chooser.hidden=!!folder;
- }catch(_){if(check===folderCheck)chooser.hidden=false;}
+  folder=await window.CimagrafLocalStore.savedFolder(machine);
+  granted=!!folder&&await folder.queryPermission({mode:'readwrite'})==='granted';
+ }catch(_){/* Una lectura fallida no elimina la carpeta registrada. */}
+ if(check!==folderCheck)return;
+ rememberedFolder=folder;checkingFolder=false;
+ chooser.textContent=folder?'Restaurar acceso a la carpeta':'Elegir carpeta';
+ chooser.hidden=granted;chooser.disabled=authorizingFolder;
 }
-function isSaving(){return running||!!window.CimagrafProduction?.activating?.();}
+function isSaving(){return running||authorizingFolder||!!window.CimagrafProduction?.activating?.();}
 function checkpointForUpdate(){
  if(isSaving())throw Error('Espera a que termine el guardado antes de actualizar.');
  if(!job)rememberCopy({pendingId:null,snapshot:window.CimagrafArchive.snapshot()});
@@ -168,11 +175,17 @@ if(local){
  refreshFolder();
  window.addEventListener('focus',refreshFolder);
  chooser.addEventListener('click',async()=>{
-  if(running)return;
-  chooser.disabled=true;
-  try{const name=await window.CimagrafLocalStore.choose(window.CimagrafProduction.metadata().machineKey);message('Carpeta habilitada: '+name+'. Puedes guardar Excel y PDF.');}
+  if(running||checkingFolder||authorizingFolder)return;
+  const machine=window.CimagrafProduction.metadata().machineKey;
+  if(machine!==folderMachine){refreshFolder();return;}
+  authorizingFolder=true;chooser.disabled=true;
+  try{
+   const store=window.CimagrafLocalStore;
+   const name=rememberedFolder?await store.restoreFolderAccess(rememberedFolder):await store.choose(machine);
+   message('Carpeta habilitada: '+name+'. Puedes guardar Excel y PDF.');
+  }
   catch(e){message(e.name==='AbortError'?'No se cambió la carpeta.':e.message,true);}
-  finally{chooser.disabled=false;refreshFolder();}
+  finally{authorizingFolder=false;refreshFolder();}
  });
 }
 $('multi-register').addEventListener('click',()=>start('excel',completedPDF()));
