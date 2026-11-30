@@ -271,3 +271,14 @@ test('La producción local espera al cierre de la prueba, fija la máquina e ini
  const reload=ui({local:f.local,session:f.session,localMode:true});assert.equal(reload.node('machine-start').hidden,true);
  assert.equal(reload.window.CimagrafProduction.metadata().recordId,'KIRIN 1C - 02');
 });
+
+test('Actualizar conserva un grupo todavía sin enviar, con sus datos incompletos',()=>{
+ const f=ui({localMode:true});f.choose('kirin-1c');f.edit(s=>{s.ops[0].id='OP-SIN-TERMINAR';s.warehouseExpected='123';});
+ assert(f.window.CimagrafSaveUI.checkpointForUpdate());
+ const reload=ui({localMode:true,local:f.local,session:f.session});assert.equal(reload.snapshot().ops[0].id,'OP-SIN-TERMINAR');assert.equal(reload.snapshot().warehouseExpected,'123');assert.equal(reload.stats().saves,0);
+});
+test('Actualizar respeta el guardado en curso y conserva recibos sin crear un nuevo grupo',async()=>{
+ const f=ui({localMode:true,hold:true});f.choose('kirin-1c');const saving=f.click('multi-register');await f.settle();assert(f.window.CimagrafSaveUI.isSaving());assert.throws(()=>f.window.CimagrafSaveUI.checkpointForUpdate(),/termine el guardado/);
+ f.finish();await saving;const key='cimagraf-excel-pending-v1-local',before=f.local.getItem(key);assert(f.window.CimagrafSaveUI.checkpointForUpdate());assert.equal(f.local.getItem(key),before);assert.equal(f.local.getItem('cimagraf-editor-copy-v1-local'),null);
+ const reload=ui({localMode:true,local:f.local,session:f.session});assert.equal(reload.stats().saves,0);assert.equal(reload.node('cloud-next').hidden,true);
+});

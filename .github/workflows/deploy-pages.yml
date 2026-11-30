@@ -27,6 +27,8 @@ jobs:
         run: node --test tests/*.test.cjs
       - name: Configurar GitHub Pages
         uses: actions/configure-pages@v5
+      - name: Preparar identificador de actualización y recursos
+        run: node scripts/prepare-release.cjs
       - name: Preparar sitio HTML
         uses: actions/upload-pages-artifact@v5
         with:

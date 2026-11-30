@@ -1,0 +1,9 @@
+.app-update[hidden]{display:none!important}
+.app-update{position:sticky;top:0;z-index:1000;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:18px 26px;background:#fff3cc;border-bottom:3px solid #d5a12a;box-shadow:0 3px 12px #173a551f;color:#183c54;font-family:Arial,sans-serif}
+.app-update h2{font-size:24px;margin:0 0 6px;font-weight:800}
+.app-update p{font-size:15px;line-height:1.4;margin:0;max-width:850px}
+.app-update button{flex-shrink:0;border:0;border-radius:9px;background:#176641;color:white;font:750 19px Arial,sans-serif;padding:14px 22px;cursor:pointer;box-shadow:0 4px 0 #104b30}
+.app-update button:disabled{background:#71838c;box-shadow:none;cursor:wait}
+.app-update button:focus-visible{outline:3px solid #173a55;outline-offset:4px}
+@media(max-width:650px){.app-update{flex-direction:column;align-items:stretch;gap:12px;padding:14px 16px}.app-update h2{font-size:20px}.app-update button{font-size:17px;padding:12px}}
+@media print{.app-update{display:none!important}}

@@ -42,7 +42,15 @@ async function refreshFolder(){
   if(check===folderCheck)chooser.hidden=!!folder;
  }catch(_){if(check===folderCheck)chooser.hidden=false;}
 }
-window.CimagrafSaveUI={blocked,hasPending:()=>!!job,canSaveReceiptPDF,canSaveReceiptExcel,refreshFolder,printSnapshot:()=>excelSaved()?(job.excelReceipt||job):pdfSaved()?(job.pdfReceipt||job):null};
+function isSaving(){return running||!!window.CimagrafProduction?.activating?.();}
+function checkpointForUpdate(){
+ if(isSaving())throw Error('Espera a que termine el guardado antes de actualizar.');
+ if(!job)rememberCopy({pendingId:null,snapshot:window.CimagrafArchive.snapshot()});
+ else if(editing())preserveEdits();
+ else if(currentCopy())rememberCopy({pendingId:job.id,snapshot:window.CimagrafArchive.snapshot()});
+ return true;
+}
+window.CimagrafSaveUI={isSaving,checkpointForUpdate,blocked,hasPending:()=>!!job,canSaveReceiptPDF,canSaveReceiptExcel,refreshFolder,printSnapshot:()=>excelSaved()?(job.excelReceipt||job):pdfSaved()?(job.pdfReceipt||job):null};
 function message(text,error=false){$('cloud-status').textContent=text;$('cloud-status').classList.toggle('cloud-error',error);if($('cloud-error-details'))$('cloud-error-details').hidden=true;}
 function errorDetails(error){
  const d=error.details,panel=$('cloud-error-details'),info=$('cloud-error-info');
@@ -55,6 +63,7 @@ function finishPDF(){
  if(receipt){receipt.pdfUrl=job.pdfUrl;receipt.pdfConfirmed=true;remember(receipt);if(changes)rememberCopy({...changes,pendingId:receipt.id});}
 }
 function ui(){
+ window.dispatchEvent?.(new Event('cimagraf-save-state'));
  const settled=!!job?.saved&&!!job?.lockReleased;
  // El estado de OneDrive bloquea nuevos envíos, nunca los campos del editor.
  $('multi-root').inert=false;
