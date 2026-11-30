@@ -2,13 +2,13 @@ const test=require('node:test'),assert=require('node:assert/strict'),vm=require(
 const {CimagrafRegistry:registry}=require('../machine-registry.js');
 const {calculate}=require('./excel-fixture.cjs');
 function storage(){const m=new Map();return {getItem:k=>m.get(k)||null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)};}
-function ui({local=storage(),session=storage(),failure='',query='',hold=false,sharePoint=false,localMode=false,authorized=new Set()}={}){
- const nodes={},handlers={},events={},document={getElementById:id=>node(id)};const routes=[];let connections=0,saves=0,resets=0,prints=0,restores=0,pdfSaves=0,lastSaved,release,fail=failure;
+function ui({local=storage(),session=storage(),failure='',query='',hold=false,sharePoint=false,localMode=false,authorized=new Set(),savedFolders=new Set(),allowRenewal=true}={}){
+ const nodes={},handlers={},events={},document={getElementById:id=>node(id)};const routes=[];let folderPicks=0,renewals=0,connections=0,saves=0,resets=0,prints=0,restores=0,pdfSaves=0,lastSaved,release,fail=failure;
  const node=id=>nodes[id]??={value:'',hidden:false,disabled:false,inert:false,open:false,textContent:'',classList:{toggle(name,on){this[name]=on;}},addEventListener:(kind,fn)=>handlers[id+':'+kind]=fn,removeAttribute(k){delete this[k];}};
  let snapshot={result:JSON.parse(JSON.stringify(calculate())),ops:[{id:'D13924'}],rolls:[],paper:'Bond',gsm:75,width:480,group:'PRUEBA · KIRIN 1C - 01'};
  const targets=[];
  const window={addEventListener:(name,fn)=>events[name]=fn,CimagrafRegistry:registry,CimagrafSharePointDestination:sharePoint?{}:null,CimagrafLocalMode:localMode,
-  CimagrafLocalStore:{choose:async key=>{authorized.add(key);return 'Bobinas';},authorizedFolder:async key=>authorized.has(key)?{name:'Bobinas'}:null,prepareProduction:async key=>{if(!authorized.has(key))throw Error('Primero elige la carpeta.');return 1;},connect:async()=>({}),create:options=>window.CimagrafExcelStore.create(options)},
+  CimagrafLocalStore:{choose:async key=>{folderPicks++;savedFolders.add(key);authorized.add(key);return 'Bobinas';},savedFolder:async key=>savedFolders.has(key)||authorized.has(key)?{name:'Bobinas',key,queryPermission:async()=>authorized.has(key)?'granted':'prompt'}:null,restoreFolderAccess:async folder=>{renewals++;if(!allowRenewal)throw Error('La carpeta sigue guardada.');authorized.add(folder.key);return folder.name;},prepareProduction:async key=>{if(!authorized.has(key))throw Error('Primero elige la carpeta.');return 1;},connect:async()=>({}),create:options=>window.CimagrafExcelStore.create(options)},
   CimagrafArchive:{refresh(){},preflight:()=>true,snapshot:()=>structuredClone(snapshot),reportHTML:()=>'<article>Rótulo</article>',restore:s=>{restores++;snapshot=structuredClone(s);},reset(){resets++;window.CimagrafProduction.reset();},print(){prints++;}},
   CimagrafCloud:{connect:async(kind,machine,target)=>{routes.push([kind,machine]);targets.push(target);connections++;if(fail==='auth')throw Error('Sin acceso');if(fail&&typeof fail==='object')throw fail;return {request:async()=>({value:[]}),destination:{drive:'d',id:'root'}};}},
   CimagrafReportPDF:{render:async()=>new ArrayBuffer(1)},
@@ -16,7 +16,7 @@ function ui({local=storage(),session=storage(),failure='',query='',hold=false,sh
  };
  const context={window,document,localStorage:local,sessionStorage:session,crypto:require('node:crypto').webcrypto,navigator:{},URL,location:{hash:query,search:''},console};
  vm.createContext(context);for(const file of ['production.js','cloud-excel.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'..',file),'utf8'),context);
- return {window,local,session,node,events,routes,targets,choose:machine=>{node('machine-select').value=machine;handlers['machine-select:change']();},click:id=>handlers[id+':click'](),fail:value=>fail=value,finish:()=>release?.(),edit:fn=>{fn(snapshot);handlers['multi-root:input']();},snapshot:()=>structuredClone(snapshot),lastSaved:()=>lastSaved,stats:()=>({connections,saves,resets,prints,restores,pdfSaves}),settle:async()=>{for(let i=0;i<20;i++)await new Promise(r=>setImmediate(r));}};
+ return {folderStats:()=>({folderPicks,renewals}),window,local,session,node,events,routes,targets,choose:machine=>{node('machine-select').value=machine;handlers['machine-select:change']();},click:id=>id==='local-folder'?new Promise(resolve=>setImmediate(resolve)).then(()=>handlers[id+':click']()):handlers[id+':click'](),fail:value=>fail=value,finish:()=>release?.(),edit:fn=>{fn(snapshot);handlers['multi-root:input']();},snapshot:()=>structuredClone(snapshot),lastSaved:()=>lastSaved,stats:()=>({connections,saves,resets,prints,restores,pdfSaves}),settle:async()=>{for(let i=0;i<20;i++)await new Promise(r=>setImmediate(r));}};
 }
 test('Un clic guarda; siguiente grupo incrementa pruebas y desbloquea el editor',async()=>{
  const f=ui();f.choose('kirin-1c');await f.click('multi-register');
@@ -281,4 +281,24 @@ test('Actualizar respeta el guardado en curso y conserva recibos sin crear un nu
  const f=ui({localMode:true,hold:true});f.choose('kirin-1c');const saving=f.click('multi-register');await f.settle();assert(f.window.CimagrafSaveUI.isSaving());assert.throws(()=>f.window.CimagrafSaveUI.checkpointForUpdate(),/termine el guardado/);
  f.finish();await saving;const key='cimagraf-excel-pending-v1-local',before=f.local.getItem(key);assert(f.window.CimagrafSaveUI.checkpointForUpdate());assert.equal(f.local.getItem(key),before);assert.equal(f.local.getItem('cimagraf-editor-copy-v1-local'),null);
  const reload=ui({localMode:true,local:f.local,session:f.session});assert.equal(reload.stats().saves,0);assert.equal(reload.node('cloud-next').hidden,true);
+});
+
+test('Al recargar, una carpeta registrada sin permiso se restaura sin volver a elegirla',async()=>{
+ const f=ui({localMode:true});
+ f.choose('kirin-1c');await f.click('local-folder');await f.settle();
+ assert.deepEqual(f.folderStats(),{folderPicks:1,renewals:0});
+ const reload=ui({localMode:true,local:f.local,session:f.session,savedFolders:new Set(['kirin-1c'])});await reload.settle();
+ assert.equal(reload.node('local-folder').textContent,'Restaurar acceso a la carpeta');
+ assert.equal(reload.node('local-folder').hidden,false);
+ await reload.click('local-folder');await reload.settle();
+ assert.deepEqual(reload.folderStats(),{folderPicks:0,renewals:1});
+ assert.equal(reload.node('local-folder').hidden,true);
+});
+
+test('Rechazar el permiso conserva la carpeta guardada y nunca abre el selector',async()=>{
+ const f=ui({localMode:true,savedFolders:new Set(['kirin-4c']),allowRenewal:false});
+ f.choose('kirin-4c');await f.settle();await f.click('local-folder');await f.settle();
+ assert.deepEqual(f.folderStats(),{folderPicks:0,renewals:1});
+ assert.equal(f.node('local-folder').textContent,'Restaurar acceso a la carpeta');
+ assert.match(f.node('cloud-status').textContent,/sigue guardada/);
 });
