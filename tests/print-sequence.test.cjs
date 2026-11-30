@@ -83,3 +83,14 @@ test('El informe incluye el ahorro del grupo una sola vez y el rótulo mantiene 
  const {CimagrafRecord}=require('../record-data.js');
  assert.doesNotMatch(CimagrafRecord.labelHTML(r,'2026-11-27T14:00:00Z'),/Comparación|Ahorro/);
 });
+test('El PDF y el rótulo identifican solo la bobina marcada como saldo anterior',()=>{
+ const r=calculate([{books:100}],[{kg:100,isPlantBalance:true},{kg:500}]);
+ const report=print(r,true);
+ assert.equal((report.match(/Bobina 1 \(saldo anterior\)/g)||[]).length,2);
+ assert.match(report,/<td>Bobina 2<\/td>/);
+ assert.doesNotMatch(report,/Bobina 2 \(saldo anterior\)/);
+ const {CimagrafRecord}=require('../record-data.js');
+ assert.match(CimagrafRecord.labelHTML(r,'2026-11-27T14:00:00Z'),/Bobina 1 \(saldo anterior\)/);
+ r.loads[0].isPlantBalance=false;
+ assert.doesNotMatch(print(r,true),/\(saldo anterior\)/);
+});

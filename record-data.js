@@ -35,6 +35,7 @@ function rows(r,created,jobId,pdfUrl=''){
  });
 }
 function missing(r){return r.loads.find(b=>!String(b.lot??'').trim()||!String(b.sap??'').trim());}
+const bobbinName=b=>b.id+(b.isPlantBalance?' (saldo anterior)':'');
 function labelHTML(r,created,logo=''){
  const stamp=dateParts(created),returned=r.usedRolls.filter(b=>b.left>1e-8);
  const nf=value=>new Intl.NumberFormat('es-PE',{minimumFractionDigits:1,maximumFractionDigits:1}).format(value);
@@ -43,7 +44,7 @@ function labelHTML(r,created,logo=''){
   if(!ops.length&&r.sourceOps[0])ops.push(r.sourceOps[0].id);
   const lot=esc(b.lot),sap=esc(b.sap),description=esc(b.description||'');
   const compact=(ops.join(' / ').length>38||String(b.description||'').length>70||String(b.sap).length>25||String(b.lot).length>30)?' label-compact':'';
-  return '<article class="bobbin-label'+compact+'"><div class="label-top">'+(logo.startsWith('data:image/png;base64,')?'<img class="label-logo" alt="Cimagraf" src="'+esc(logo)+'">':'')+'<div class="label-machine">'+esc(r.machine)+' · '+esc(b.id)+'</div></div>'
+  return '<article class="bobbin-label'+compact+'"><div class="label-top">'+(logo.startsWith('data:image/png;base64,')?'<img class="label-logo" alt="Cimagraf" src="'+esc(logo)+'">':'')+'<div class="label-machine">'+esc(r.machine)+' · '+esc(bobbinName(b))+'</div></div>'
    +'<div class="label-body"><p class="label-caption">CÓDIGO SAP</p><p class="label-sap">'+sap+'</p>'
    +'<p class="label-material">'+esc(r.paper.toUpperCase())+' · '+esc(r.gsm)+' g/m²</p>'
    +'<p class="label-width">ANCHO: '+esc(b.width)+' mm</p>'
@@ -98,10 +99,14 @@ function comparisonRow(r,created,jobId){
  return [stamp.date,stamp.time,excelText(r.machine),excelText(r.recordId||r.group),excelText([...new Set(r.sourceOps.map(o=>o.id))].join(' / ')),c.expected,c.actual,c.kg,c.percent??'',c.status,jobId,c.dispatched??'',c.assigned??'',r.comparisonBasis==='assigned'?'Kg asignados':'Devolución prevista'];
 }
 
-const localHeaders=[...headers,'Ahorro (kg)','Ahorro (%)'];
+const localHeaders=[...headers,'Ahorro (kg)','Ahorro (%)','Total despachado (kg)','Kg asignados'];
 function localRows(r,created,jobId,pdfUrl=''){
  const c=r.savingsInRegister?comparison(r):null;
- return rows(r,created,jobId,pdfUrl).map((row,index)=>[...row,index===0&&c?c.kg:'',index===0&&c?(c.percent??''):'']);
+ const dispatched=materialTotals(r).dispatched;
+ const assigned=Number.isFinite(dispatched)&&dispatched>=0&&r.warehouseExpectedKg!=null&&String(r.warehouseExpectedKg).trim()!==''?dispatched-Number(r.warehouseExpectedKg):NaN;
+ return rows(r,created,jobId,pdfUrl).map((row,index)=>[...row,index===0&&c?c.kg:'',index===0&&c?(c.percent??''):'',
+  index===0&&r.loads?.length&&Number.isFinite(dispatched)&&dispatched>=0?dispatched:'',
+  index===0&&Number.isFinite(assigned)&&assigned>=0&&assigned<=dispatched?assigned:'']);
 }
 
 function filename(r,extension='pdf'){
@@ -109,5 +114,5 @@ function filename(r,extension='pdf'){
  const ops=Array.from([...new Set(r.sourceOps.map(o=>clean(o.id)))].join('_')).slice(0,130).join('').replace(/[. ]+$/g,'');
  return ops+'_'+clean(r.machine).replace(/\s+/g,'').toUpperCase()+'.'+extension;
 }
-scope.CimagrafRecord={materialTotals,localHeaders,localRows,comparison,comparisonHTML,comparisonHeaders,comparisonRow,headers,numericColumns,dateParts,movements,rows,missing,labelHTML,filename};
+scope.CimagrafRecord={bobbinName,materialTotals,localHeaders,localRows,comparison,comparisonHTML,comparisonHeaders,comparisonRow,headers,numericColumns,dateParts,movements,rows,missing,labelHTML,filename};
 })(typeof window==='undefined'?module.exports:window);

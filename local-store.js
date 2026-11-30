@@ -133,13 +133,16 @@ function create({dir,remember,onWrite=()=>{},renderPDF,loadExcel=library}){
    sheet=book.getWorksheet(sheetName);
    if(!sheet||record.headers.some((name,i)=>sheet.getRow(1).getCell(i+1).value!==name))throw Error('Los encabezados del Excel no coinciden. El archivo original se conservó.');
    const header=sheet.getRow(1);
-   if([27,28].every(i=>header.getCell(i).value==null)){
-    for(let i=26;i<record.localHeaders.length;i++){
-     header.getCell(i+1).value=record.localHeaders[i];sheet.getColumn(i+1).width=18;
+   // Solo ampliar esquemas conocidos (26, 28 o 30 columnas), sin tocar el historial.
+   const columns=record.localHeaders;
+   const length=[30,28,26].find(count=>columns.every((name,i)=>i<count?header.getCell(i+1).value===name:header.getCell(i+1).value==null));
+   if(!length)throw Error('Las columnas de ahorro o materiales no coinciden. El archivo original se conservó.');
+   if(length<columns.length){
+    for(let i=length;i<columns.length;i++){
+     header.getCell(i+1).value=columns[i];sheet.getColumn(i+1).width=Math.max(18,columns[i].length+3);
     }
-    sheet.autoFilter='A1:AB'+sheet.rowCount;schemaChanged=true;
+    sheet.autoFilter='A1:AD'+sheet.rowCount;schemaChanged=true;
    }
-   if(record.localHeaders.some((name,i)=>header.getCell(i+1).value!==name))throw Error('Las columnas de ahorro no coinciden. El archivo original se conservó.');
    }
   }
   if(!sheet){
@@ -147,7 +150,7 @@ function create({dir,remember,onWrite=()=>{},renderPDF,loadExcel=library}){
    sheet.columns=record.localHeaders.map(header=>({header,width:Math.max(14,header.length+3)}));
    sheet.getRow(1).font={bold:true,color:{argb:'FFFFFFFF'}};
    sheet.getRow(1).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF15385B'}};
-   sheet.autoFilter='A1:AB1';
+   sheet.autoFilter='A1:AD1';
   }
   // Una fila por grupo, en una hoja independiente: no repite el ahorro por OP/bobina.
   const comparisonRow=result.savingsInRegister?null:record.comparisonRow(result,job.created,job.id);
@@ -185,14 +188,19 @@ function create({dir,remember,onWrite=()=>{},renderPDF,loadExcel=library}){
   const seen=new Map();
   sheet.eachRow(row=>{const key=row.getCell(26).value;if(typeof key==='string'&&key.startsWith(job.id+':'))seen.set(key,seen.has(key)?null:row);});
   if(seen.size){
-   if(seen.size!==rows.length||rows.some(row=>!seen.get(row[25])||row.some((v,i)=>(seen.get(row[25]).getCell(i+1).value??'')!==v)))throw Error('El Excel ya contiene parte de este registro. Verifica el archivo antes de reintentar.');
+   if(seen.size!==rows.length||rows.some(row=>{
+    const saved=seen.get(row[25]);if(!saved)return true;
+    // Los envíos guardados antes de añadir las columnas pueden tener ambas vacías.
+    const previous=!result.warehouseTotalsInRegister&&[29,30].every(i=>(saved.getCell(i).value??'')==='');
+    return row.some((v,i)=>(i<28||!previous)&&(saved.getCell(i+1).value??'')!==v);
+   }))throw Error('El Excel ya contiene parte de este registro. Verifica el archivo antes de reintentar.');
   }else{
    const added=sheet.addRows(rows);
-   for(const row of added)for(const i of [27,28]){
+   for(const row of added)for(const i of [27,28,29,30]){
     row.getCell(i).numFmt='0.0';
-    if(typeof row.getCell(i).value==='number')row.getCell(i).font={bold:true,color:{argb:row.getCell(i).value<0?'FFA1252D':'FF176641'}};
+    if(i<=28&&typeof row.getCell(i).value==='number')row.getCell(i).font={bold:true,color:{argb:row.getCell(i).value<0?'FFA1252D':'FF176641'}};
    }
-   sheet.autoFilter='A1:AB'+sheet.rowCount;
+   sheet.autoFilter='A1:AD'+sheet.rowCount;
   }
   if(!seen.size||legacy||comparisonAdded||schemaChanged){
    const data=seen.size&&!comparisonAdded&&!schemaChanged?before:await book.xlsx.writeBuffer();

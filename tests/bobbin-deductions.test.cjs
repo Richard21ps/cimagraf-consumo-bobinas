@@ -40,3 +40,13 @@ test('Un exceso queda negativo en Excel y cero no inventa ahorro',()=>{
  const rows=record.localRows(r,'2026-11-27T14:00:00Z','j');near(rows[0][26],c.kg);assert(rows.slice(1).every(row=>row[26]===''));
  r.warehouseExpectedKg=500-(r.total+r.totalScrap);near(record.comparison(r).kg,0);assert.equal(record.comparison(r).status,'Sin ahorro');
 });
+
+test('Excel registra despacho y asignación una vez y excluye los kg del saldo anterior',()=>{
+ const r=calculate([op('A'),op('B')],[{kg:100,isPlantBalance:true},{kg:500}]);
+ Object.assign(r,{comparisonMethod:'consumption',comparisonBasis:'assigned',warehouseExpectedKg:100,savingsInRegister:true});
+ const rows=record.localRows(r,'2026-11-27T14:00:00Z','j');
+ assert.deepEqual(rows[0].slice(28),[500,400]);
+ assert(rows.slice(1).every(row=>row[28]===''&&row[29]===''));
+ r.warehouseExpectedKg=null;assert.deepEqual(record.localRows(r,'2026-11-27T14:00:00Z','j')[0].slice(28),[500,'']);
+ r.warehouseExpectedKg=500;assert.deepEqual(record.localRows(r,'2026-11-27T14:00:00Z','j')[0].slice(28),[500,0]);
+});
