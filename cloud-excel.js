@@ -89,7 +89,7 @@ function ui(){
  $('cloud-retry').hidden=!job||settled||running;
  $('cloud-edit').hidden=!job;
  $('cloud-next').hidden=!done();
- $('cloud-next').textContent=currentCopy()?'Continuar con cambios como nuevo registro':'Siguiente grupo';
+ $('cloud-next').textContent=currentCopy()?'Continuar con cambios como nuevo registro':'Siguiente OP';
 }
 // El porcentaje representa etapas, no bytes transferidos ni tiempo restante.
 let savePercent=0,saveLabel='';
@@ -123,11 +123,11 @@ async function save(){
   if(job.kind==='pdf'){
    await store.savePDF(job);
    finishPDF();
-   message(excelSaved()?'Excel y PDF guardados. Ya puedes iniciar el siguiente grupo.':'PDF guardado. Guarda el Excel para continuar.');
+   message(excelSaved()?'Excel y PDF guardados. Ya puedes iniciar la siguiente OP.':'PDF guardado. Guarda el Excel para continuar.');
   }else{
    await store.save(job);
    window.CimagrafProduction.complete();job.draft=window.CimagrafProduction.state();remember(job);
-   message((pdfSaved()?'Excel y PDF guardados. Ya puedes iniciar el siguiente grupo.':'Excel guardado. Guarda el PDF para continuar.')+(currentCopy()?' Tus cambios posteriores siguen en un borrador sin enviar.':''));
+   message((pdfSaved()?'Excel y PDF guardados. Ya puedes iniciar la siguiente OP.':'Excel guardado. Guarda el PDF para continuar.')+(currentCopy()?' Tus cambios posteriores siguen en un borrador sin enviar.':''));
   }
   showProgress(100,'Guardado confirmado');
  }catch(e){
@@ -208,7 +208,7 @@ $('cloud-next').addEventListener('click',()=>{
  const changes=currentCopy()?.snapshot;
  localStorage.removeItem(KEY);job=null;rememberCopy(null);ui();window.CimagrafArchive.reset();
  if(changes){const identity=window.CimagrafProduction.metadata();if(changes.result)Object.assign(changes.result,identity,{group:identity.recordId});changes.group=identity.recordId;window.CimagrafArchive.restore(changes);rememberCopy({pendingId:null,snapshot:changes});message('Borrador recuperado como nuevo registro. Revisa los datos antes de guardar.');}
- else message('Listo para el siguiente grupo.');
+ else message('Listo para la siguiente OP.');
 });
 window.addEventListener('storage',e=>{
  if(e.key!==KEY||running)return;
@@ -233,7 +233,7 @@ if(job){
   if(canCorrect()){job.editing=!returning;remember(job);}
   if(job.saved&&job.lockReleased&&job.kind!=='pdf'){window.CimagrafProduction.complete();job.draft=window.CimagrafProduction.state();remember(job);}
   window.CimagrafArchive.restore(currentCopy()?.snapshot||job.snapshot);ui();
-  message(editing()?'Recuperamos tus datos. Puedes editarlos y volver a guardar.':done()?'Excel y PDF guardados. Ya puedes iniciar el siguiente grupo.':excelSaved()?'Excel guardado. Guarda el PDF para continuar.':pdfSaved()?'PDF guardado. Guarda el Excel para continuar.':'Recuperamos el grupo pendiente. Pulsa Reintentar para continuar sin duplicarlo.');
+  message(editing()?'Recuperamos tus datos. Puedes editarlos y volver a guardar.':done()?'Excel y PDF guardados. Ya puedes iniciar la siguiente OP.':excelSaved()?'Excel guardado. Guarda el PDF para continuar.':pdfSaved()?'PDF guardado. Guarda el Excel para continuar.':'Recuperamos el grupo pendiente. Pulsa Reintentar para continuar sin duplicarlo.');
   // Regreso de la autenticación corporativa iniciada con Guardar en Excel.
   if(returning&&!job.saved)guardedSave();
  }catch(e){message('No se pudo recuperar el grupo. Puedes editar; conserva los datos del navegador para revisar el pendiente.',true);$('multi-root').inert=false;}
