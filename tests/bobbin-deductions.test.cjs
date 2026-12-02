@@ -50,3 +50,17 @@ test('Excel registra despacho y asignación una vez y excluye los kg del saldo a
  r.warehouseExpectedKg=null;assert.deepEqual(record.localRows(r,'2026-11-27T14:00:00Z','j')[0].slice(28),[500,'']);
  r.warehouseExpectedKg=500;assert.deepEqual(record.localRows(r,'2026-11-27T14:00:00Z','j')[0].slice(28),[500,0]);
 });
+
+test('El saldo anterior guarda kilos sin lote ni SAP; las bobinas nuevas sí los requieren',()=>{
+ const when='2026-11-27T14:00:00Z';
+ const r=calculate([op('A')],[{kg:100,isPlantBalance:true,scrap:2},{kg:500,lot:''}]);
+ assert.equal(record.missing(r),r.loads[1]);
+ r.loads[1].lot='000456';
+ assert.equal(record.missing(r),undefined);
+ const [row]=record.localRows(r,when,'j');
+ assert.deepEqual(row.slice(6,8),['','']);near(row[11],100);near(row[17],2);
+ const label=record.labelHTML(r,when);
+ assert.match(label,/Bobina 1 \(saldo anterior\)/);
+ assert.match(label,/label-weight/);
+ assert.doesNotMatch(label,/CÓDIGO SAP|LOTE:|CHAMBRIL/);
+});

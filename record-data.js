@@ -34,7 +34,7 @@ function rows(r,created,jobId,pdfUrl=''){
   return [stamp.date,stamp.time,r.machine,r.recordId||r.group,m.op,b.id,b.lot,b.sap,r.paper,r.gsm,b.width,m.opening,m.production,m.deductions,m.balance,m.final,m.meters,m.retired,m.core,m.process,m.first?(b.problems||[]).join('; '):'',m.first?(b.areas||[]).join('; '):'',b.description||'',pdfUrl,r.runMode==='production'?'PRODUCCIÓN':'PRUEBA',jobId+':'+(i+1)].map((v,index)=>numericColumns.includes(index)?Number(v):excelText(v));
  });
 }
-function missing(r){return r.loads.find(b=>!String(b.lot??'').trim()||!String(b.sap??'').trim());}
+function missing(r){return r.loads.find(b=>b.isPlantBalance!==true&&(!String(b.lot??'').trim()||!String(b.sap??'').trim()));}
 const bobbinName=b=>b.id+(b.isPlantBalance?' (saldo anterior)':'');
 function labelHTML(r,created,logo=''){
  const stamp=dateParts(created),returned=r.usedRolls.filter(b=>b.left>1e-8);
@@ -45,12 +45,12 @@ function labelHTML(r,created,logo=''){
   const lot=esc(b.lot),sap=esc(b.sap),description=esc(b.description||'');
   const compact=(ops.join(' / ').length>38||String(b.description||'').length>70||String(b.sap).length>25||String(b.lot).length>30)?' label-compact':'';
   return '<article class="bobbin-label'+compact+'"><div class="label-top">'+(logo.startsWith('data:image/png;base64,')?'<img class="label-logo" alt="Cimagraf" src="'+esc(logo)+'">':'')+'<div class="label-machine">'+esc(r.machine)+' · '+esc(bobbinName(b))+'</div></div>'
-   +'<div class="label-body"><p class="label-caption">CÓDIGO SAP</p><p class="label-sap">'+sap+'</p>'
+   +'<div class="label-body">'+(!b.isPlantBalance||sap?'<p class="label-caption">CÓDIGO SAP</p><p class="label-sap">'+sap+'</p>':'')
    +'<p class="label-material">'+esc(r.paper.toUpperCase())+' · '+esc(r.gsm)+' g/m²</p>'
    +'<p class="label-width">ANCHO: '+esc(b.width)+' mm</p>'
    +(description?'<div class="label-description"><span>Descripción adicional</span><strong>'+description+'</strong></div>':'')
    +'<p class="label-op">OP: '+esc(ops.join(' / '))+'</p>'
-   +'<p class="label-lot">LOTE: '+lot+'</p>'
+   +(!b.isPlantBalance||lot?'<p class="label-lot">LOTE: '+lot+'</p>':'')
    +'<p class="label-weight">'+nf(b.left)+' kg</p>'
    +'<p class="label-date">FECHA: '+stamp.date+'</p></div><small>Peso neto de papel calculado · '+esc(r.recordId||r.group||'')+'</small></article>';
  }).join('');

@@ -105,7 +105,7 @@ test('La rueda no modifica campos numéricos enfocados y permite desplazar el re
  assert.equal(options.passive,false);assert.equal(options.capture,true);
 });
 test('Las filas de bobinas ya no construyen motivos ni áreas de lonjas',()=>{
- const start=html.indexOf('function redraw(){'),end=html.indexOf('function formatSapInput(',start);
+ const start=html.indexOf('function rollHTML('),end=html.indexOf('function redraw(){',start);
  const source=html.slice(start,end);
  assert.doesNotMatch(source,/problemControls|roll-problems|data-area|data-problem/);
  assert.match(source,/Lonjas \(kg\)/);

@@ -310,3 +310,7 @@ header{margin-bottom:14px}
 @media (min-width:581px){
   #multi-root .multi-bobbins .multi-row-fields{grid-template-columns:minmax(108px,1.55fr) minmax(85px,.84fr) minmax(60px,.65fr) minmax(114px,1.1fr)}
 }
+
+#multi-root .multi-bobbins .plant-balance-deductions{grid-column:1/-1;grid-row:3;font-size:11px;color:#486273}
+#multi-root .multi-bobbins .plant-balance-deductions summary{cursor:pointer}
+#multi-root .multi-bobbins .plant-balance-deductions > :not(summary){margin-top:7px}

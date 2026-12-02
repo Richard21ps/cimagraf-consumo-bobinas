@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="centrado-v26.css?v=2b90eeb">
 <link rel="stylesheet" href="unico-v27.css?v=e9da0329">
 <link rel="stylesheet" href="minimal-v28.css?v=72af7f10">
-<link rel="stylesheet" href="compact-v40.css?v=5.1.24">
+<link rel="stylesheet" href="compact-v40.css?v=5.1.38">
 <link rel="stylesheet" href="report-summary.css?v=5.1.34">
 <link rel="stylesheet" href="production.css?v=4.16.1">
 <link rel="stylesheet" href="labels.css?v=5.1.13">
@@ -216,7 +216,7 @@
     </div></header>
 
     <section class="multi-workspace" id="multi-root" aria-label="Cálculo avanzado de OP y bobinas">
-      <p class="multi-muted" id="motor-version">Calculadora de producción · versión 5.1.37</p>
+      <p class="multi-muted" id="motor-version">Calculadora de producción · versión 5.1.38</p>
       <h2>Consumo y devolución de bobinas por OP</h2>
       <section class="machine-toolbar" aria-label="Máquina y numeración">
         <strong id="machine-name">Asigna esta computadora</strong><span id="machine-mode" class="machine-mode">PRUEBAS</span>
@@ -293,7 +293,7 @@
               <p id="warehouse-help" class="multi-muted">Completa solo la devolución prevista de todo el grupo. El ahorro en kg es el material asignado menos el consumo total, incluido lo utilizado del saldo de planta. El porcentaje es ahorro en kg ÷ kg asignados × 100. Si hay mayor consumo, se muestra en rojo.</p>
             </details>
           </section>
-          <p class="multi-muted" id="multi-action-guide">Guarda el registro en el Excel consolidado de la máquina y el PDF por OP. Cuando ambos botones estén en verde, podrás pasar al siguiente grupo.</p>
+          <p class="multi-muted" id="multi-action-guide">Guarda el registro en el Excel consolidado de la máquina y el PDF por OP. Cuando ambos botones estén en verde, podrás pasar a la siguiente OP.</p>
           <p class="multi-muted" id="multi-summary-status" role="status" aria-live="polite">Completa los datos. El consumo se calculará automáticamente.</p>
           <div class="multi-footer-actions" role="group" aria-label="Resumen y envío del grupo" aria-describedby="multi-action-guide">
             <button class="multi-button" id="local-folder" type="button">Elegir carpeta</button>
@@ -304,7 +304,7 @@
             <span id="save-progress-label" role="status"></span>
             <progress id="save-progress-bar" max="100" value="0" aria-label="Avance del guardado por etapas"></progress>
           </div>
-          <button class="multi-primary" id="cloud-next" type="button" hidden>Siguiente grupo</button>
+          <button class="multi-primary" id="cloud-next" type="button" hidden>Siguiente OP</button>
           <p class="multi-note" id="multi-registration-note">El saldo descuenta producción, proceso, lonjas y sobrante neto por bobina. Una fila por OP y bobina utilizada en Excel.</p>
         </div>
       </section>
@@ -336,7 +336,7 @@
 
   <section id="print-summary" class="print-summary cimagraf-report" aria-label="Rótulos para imprimir"></section>
   <script src="materials.js?v=5.1.12"></script>
-  <script src="record-data.js?v=5.1.36"></script>
+  <script src="record-data.js?v=5.1.38"></script>
   <!-- Motor incluido en HTML para evitar que el navegador ejecute una versión antigua del JS. -->
 <script>
 (() => {
@@ -385,6 +385,22 @@ function refreshCoreTareNotes(){
 }
 
 function blankRoll(id='Bobina 1',width=''){return {id,lot:'',sap:'',description:'',kg:'',width,scrap:'0',coreGross:'0',coreTare:'',isPlantBalance:false};}
+function rollHTML(o,i){
+ const balance=i===0&&o.isPlantBalance===true, attrs=' data-roll="'+i+'" data-field="';
+ const kg=field(balance?'Kg de saldo':'Kg iniciales netos',o.kg,'type="number" min="0" step="any"'+attrs+'kg"');
+ const deductions=field('Lonjas (kg)',o.scrap??'0','type="number" min="0" step="any"'+attrs+'scrap" placeholder="0" title="Peso de las lonjas y del papel separado al inicio o durante el trabajo, sin contar el sobrante junto al tuco."')
+  +field('Sobrante de bobina <span class="label-unit">(papel + tuco) kg</span>',o.coreGross??'0','type="number" min="0" step="any"'+attrs+'coreGross" placeholder="0" title="Peso del papel que queda junto al tuco, incluyendo el tubo de cartón."');
+ const help='<p class="removal-help">Lonjas: lonjas y papel separado al inicio o durante el trabajo. No incluyas aquí el sobrante de bobina.</p>';
+ const head='<div class="multi-row-head"><strong id="roll-title-'+i+'">'+escapeHtml(o.id)+'</strong>'
+  +(i===0?'<label class="plant-balance-check"><input type="checkbox" data-roll="0" data-field="isPlantBalance" '+(balance?'checked':'')+'> Bobina de saldo de planta</label>':'')
+  +'<button class="multi-remove" data-kind="roll" data-remove="'+i+'" type="button">Eliminar bobina</button></div>';
+ const fields=balance
+  ?'<div class="multi-row-fields">'+kg+'</div><details class="plant-balance-deductions"'+(Number(o.scrap)>0||Number(o.coreGross)>0?' open':'')+'><summary>Lonjas y sobrante (opcional)</summary><div class="multi-row-fields">'+deductions+'</div>'+help+coreTareControls(o,i)+'</details>'
+  :'<div class="multi-row-fields">'+field('Número de lote',o.lot,attrs+'lot" maxlength="60" autocomplete="off" placeholder="Ej.: 000123-A" required')
+   +field('Código SAP',o.sap,attrs+'sap" inputmode="numeric" autocomplete="off" placeholder="01.01.01.100045" title="Escribe los 12 números; los puntos se agregan automáticamente." required')
+   +kg+deductions+'</div><div class="roll-label-description">'+field('Descripción del rótulo (opcional)',o.description,attrs+'description" maxlength="120" placeholder="Copia la descripción del rótulo original, si corresponde"')+'</div>'+help+coreTareControls(o,i);
+ return '<div class="multi-row" role="group" aria-labelledby="roll-title-'+i+'">'+head+fields+'</div>';
+}
 function redraw(){
  rolls.forEach((roll,i)=>{roll.id='Bobina '+(i+1);if(i>0)roll.isPlantBalance=false;});
  $('multi-op-list').innerHTML=ops.map((o,i)=>'<div class="multi-row op-process-row"><div class="multi-row-head"><strong>OP '+(i+1)+'</strong><button class="multi-remove" data-kind="op" data-remove="'+i+'" type="button" '+(ops.length===1?'disabled':'')+'>Quitar OP</button></div><div class="multi-row-fields op-process-groups"><div class="op-phase-group op-group-info"><h4 class="op-phase-title" id="op-phase-info-'+i+'">Datos de OP</h4><fieldset class="op-phase op-phase-info" aria-labelledby="op-phase-info-'+i+'"><div class="op-phase-fields">'
@@ -398,7 +414,7 @@ function redraw(){
   +field('Libros · corrida',o.books,'type="number" min="1" step="1" data-op="'+i+'" data-field="books"')
   +field('Paradas',o.stops??'0','type="number" min="0" step="1" data-op="'+i+'" data-field="stops"')
   +'</div></fieldset></div></div></div>').join('');
- $('multi-roll-list').innerHTML=rolls.map((o,i)=>'<div class="multi-row" role="group" aria-labelledby="roll-title-'+i+'"><div class="multi-row-head"><strong id="roll-title-'+i+'">'+escapeHtml(o.id)+'</strong>'+(i===0?'<label class="plant-balance-check"><input type="checkbox" data-roll="0" data-field="isPlantBalance" '+(o.isPlantBalance?'checked':'')+'> Bobina de saldo de planta</label>':'')+'<button class="multi-remove" data-kind="roll" data-remove="'+i+'" type="button">Eliminar bobina</button></div><div class="multi-row-fields">'+field('Número de lote',o.lot,'data-roll="'+i+'" data-field="lot" maxlength="60" autocomplete="off" placeholder="Ej.: 000123-A" required')+field('Código SAP',o.sap,'data-roll="'+i+'" data-field="sap" inputmode="numeric" autocomplete="off" placeholder="01.01.01.100045" title="Escribe los 12 números; los puntos se agregan automáticamente." required')+field('Kg iniciales netos',o.kg,'type="number" min="0" step="any" data-roll="'+i+'" data-field="kg"')+field('Lonjas (kg)',o.scrap??'0','type="number" min="0" step="any" data-roll="'+i+'" data-field="scrap" placeholder="0" title="Peso de las lonjas y del papel separado al inicio o durante el trabajo, sin contar el sobrante junto al tuco."')+field('Sobrante de bobina <span class="label-unit">(papel + tuco) kg</span>',o.coreGross??'0','type="number" min="0" step="any" data-roll="'+i+'" data-field="coreGross" placeholder="0" title="Peso del papel que queda junto al tuco, incluyendo el tubo de cartón."')+'</div><div class="roll-label-description">'+field('Descripción del rótulo (opcional)',o.description,'data-roll="'+i+'" data-field="description" maxlength="120" placeholder="Copia la descripción del rótulo original, si corresponde"')+'</div><p class="removal-help">Lonjas: lonjas y papel separado al inicio o durante el trabajo. No incluyas aquí el sobrante de bobina.</p>'+coreTareControls(o,i)+'</div>').join('');
+ $('multi-roll-list').innerHTML=rolls.map(rollHTML).join('');
  refreshCoreTareNotes();renderRollUsage(result);
 }
 function formatSapInput(input){
@@ -446,7 +462,13 @@ root.addEventListener('focusout',e=>{
  t.value='0';ops[Number(t.dataset.op)][t.dataset.field]='0';markDirty();scheduleAuto();
 });
 root.addEventListener('change',e=>{
- if(e.target.closest('#width-form')||e.target.id==='multi-width')return;
+ const t=e.target;
+ if(t.closest('#width-form')||t.id==='multi-width')return;
+ if(t.dataset.roll==='0'&&t.dataset.field==='isPlantBalance'){
+  rolls[0].isPlantBalance=t.checked;
+  redraw();
+  root.querySelector('[data-roll="0"][data-field="isPlantBalance"]').focus();
+ }
  markDirty();scheduleAuto();
 });
 root.addEventListener('click',e=>{
@@ -458,7 +480,10 @@ root.addEventListener('click',e=>{
   data.splice(index,1);
   if(isRoll&&!data.length)data.push(blankRoll('Bobina 1',selectedWidth()));
   markDirty();redraw();scheduleAuto();
-  if(isRoll)root.querySelector('[data-roll="'+Math.min(index,data.length-1)+'"][data-field="lot"]').focus();
+  if(isRoll){
+   const next=Math.min(index,data.length-1),firstField=next===0&&rolls[0].isPlantBalance?'kg':'lot';
+   root.querySelector('[data-roll="'+next+'"][data-field="'+firstField+'"]').focus();
+  }
  }
 });
 $('multi-add-op').addEventListener('click',()=>{ops.push({id:'',books:'',copies:'',advance:'',setupBooks:'0',calibration:false,stops:'0'});markDirty();redraw();scheduleAuto();});
@@ -608,7 +633,8 @@ function validate(machineKey=''){
  }
  const loads=rolls.map((r,index)=>{
   const width=numeric(r.width),initial=numeric(r.kg),removal=bobbinRemoval(r),scrap=removal.total;
-  return {isPlantBalance:index===0&&r.isPlantBalance===true,id:r.id,lot:String(r.lot??'').trim(),sap:String(r.sap??'').trim(),description:String(r.description??'').trim(),width,rate:width*gsm/1000000,initial,scrap,retired:removal.retired,problems:removal.retired>0?[...(r.problems||[])]:[],areas:removal.retired>0?[...(r.areas||[])]:[],coreGross:removal.gross,coreTare:removal.tare,corePaper:removal.corePaper,left:initial-scrap,used:0,usedMeters:0,productiveKg:0,processKg:0};
+  const isPlantBalance=index===0&&r.isPlantBalance===true;
+  return {isPlantBalance,id:r.id,lot:isPlantBalance?'':String(r.lot??'').trim(),sap:isPlantBalance?'':String(r.sap??'').trim(),description:isPlantBalance?'':String(r.description??'').trim(),width,rate:width*gsm/1000000,initial,scrap,retired:removal.retired,problems:removal.retired>0?[...(r.problems||[])]:[],areas:removal.retired>0?[...(r.areas||[])]:[],coreGross:removal.gross,coreTare:removal.tare,corePaper:removal.corePaper,left:initial-scrap,used:0,usedMeters:0,productiveKg:0,processKg:0};
  });
  const details=[],sums=[],tol=1e-9;
  // Una unidad por OP; las unidades de bobinas que exceden las OP se asignan a la última OP.
@@ -786,7 +812,6 @@ function buildPrintSummary(r,stamp,archived=false){
   +(r.warehouseExpectedKg!==null&&r.warehouseExpectedKg!==undefined?window.CimagrafRecord.comparisonHTML(r):'')
   +'<p class="print-note">Pesos netos de papel, sin cartón. Lonjas y sobrante se descuentan una sola vez por bobina. Solo se suman los saldos finales para la devolución.</p>';
 }
-function missingRollLot(r){return r.loads.find(b=>!b.lot);}
 function missingLabelData(r){return window.CimagrafRecord.missing(r);}
 function printResult(r,created=new Date().toISOString()){
  if(!r||missingLabelData(r))return false;
@@ -903,8 +928,8 @@ window.CimagrafArchive={
 <script>window.CimagrafLocalMode=true;</script>
 <script src="machine-registry.js?v=4.16.3"></script>
 <script src="production.js?v=5.1.25"></script>
-<script src="local-store.js?v=5.1.37"></script>
-<script src="cloud-excel.js?v=5.1.37"></script>
+<script src="local-store.js?v=5.1.38"></script>
+<script src="cloud-excel.js?v=5.1.38"></script>
 <script src="updates.js?v=5.1.35"></script>
 </body>
 </html>
