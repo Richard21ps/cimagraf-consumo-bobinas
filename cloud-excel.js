@@ -17,7 +17,8 @@ function cloudTarget(value,draft=value?.draft){
  return window.CimagrafSharePointDestination?'sharepoint':'onedrive';
 }
 const service=value=>local?'esta PC':cloudTarget(value)==='sharepoint'?'SharePoint':'OneDrive';
-function canCorrect(value=job){return !!value&&!value.excelReceipt&&!value.pdfReceipt&&!value.plan&&!value.pdfStarted&&!value.saved&&(!value.lockAcquired||value.lockReleased);}
+function finalized(value=job){return !!(value?.excelConfirmed||value?.excelReceipt?.excelConfirmed);}
+function canCorrect(value=job){return !!value&&!finalized(value)&&!value.excelReceipt&&!value.pdfReceipt&&!value.plan&&!value.pdfStarted&&!value.saved&&(!value.lockAcquired||value.lockReleased);}
 function editing(){return !!job?.editing&&canCorrect();}
 function preserveEdits(){
  if(!job){if(copy)rememberCopy({pendingId:null,snapshot:window.CimagrafArchive.snapshot()});return;}
@@ -71,8 +72,12 @@ function finishPDF(){
 }
 function ui(){
  window.dispatchEvent?.(new Event('cimagraf-save-state'));
- const settled=!!job?.saved&&!!job?.lockReleased;
- // El estado de OneDrive bloquea nuevos envíos, nunca los campos del editor.
+ const settled=!!job?.saved&&!!job?.lockReleased,locked=finalized();
+ // Al confirmar el Excel se congela el grupo hasta iniciar el siguiente registro.
+ $('multi-editor').inert=locked;
+ $('multi-editor').classList.toggle('is-finalized',locked);
+ $('warehouse-entry').inert=locked;
+ $('warehouse-entry').classList.toggle('is-finalized',locked);
  $('multi-root').inert=false;
  for(const [id,confirmed,available,label] of [
   ['multi-register',excelSaved(),canSaveReceiptExcel(),local?'Guardar Excel':'Guardar en Excel'],
@@ -84,10 +89,10 @@ function ui(){
   if(blocked())button.disabled=confirmed||!available;
  }
  const heading=$('cloud-heading');if(heading)heading.textContent=local?'Registro local':'Registro en '+service(job);
- $('machine-select').disabled=blocked()||window.CimagrafProduction.metadata().runMode==='production'||!!window.CimagrafProduction.state()?.sent;
+ $('machine-select').disabled=locked||blocked()||window.CimagrafProduction.metadata().runMode==='production'||!!window.CimagrafProduction.state()?.sent;
  if(local)$('machine-start').disabled=!!job||!window.CimagrafProduction.ready()||window.CimagrafProduction.activating();
  $('cloud-retry').hidden=!job||settled||running;
- $('cloud-edit').hidden=!job;
+ $('cloud-edit').hidden=!job||finalized();
  $('cloud-next').hidden=!done();
  $('cloud-next').textContent=currentCopy()?'Continuar con cambios como nuevo registro':'Siguiente OP';
 }
@@ -134,7 +139,7 @@ async function save(){
   showProgress(savePercent,'Guardado sin confirmar. Revisa el aviso.',true);
   if(job){job.draft=window.CimagrafProduction.state();if(canCorrect()){const changes=currentCopy();if(changes){job.snapshot=changes.snapshot;rememberCopy(null);}job.editing=true;}try{remember(job);}catch(_){}}
   if(editing())window.CimagrafArchive.refresh();
-  message((e.message||'No se pudo confirmar el guardado.')+(editing()?' Puedes editar los datos y volver a guardar.':' Puedes editar un borrador; Reintentar recupera la versión enviada anteriormente.'),true);
+  message((e.message||'No se pudo confirmar el guardado.')+(finalized()?' El grupo quedó bloqueado para conservar la revisión confirmada. Pulsa Reintentar para guardar esos mismos datos.':editing()?' Puedes editar los datos y volver a guardar.':' Puedes editar un borrador; Reintentar recupera la versión enviada anteriormente.'),true);
   errorDetails(e);
  }finally{running=false;ui();refreshFolder();}
 }
@@ -152,7 +157,7 @@ async function guardedSave(){
   });
  }else await save();
 }
-async function start(kind,receipt=null){
+async function start(kind,receipt=null,excelConfirmed=false){
  if(local&&window.CimagrafProduction.activating())return;
  if(running){message('El guardado sigue en curso. Puedes editar un borrador mientras Microsoft responde.');return;}
  if(job&&!receipt&&!editing()){message('Hay una versión anterior pendiente. Tus cambios quedan en un borrador; Reintentar recupera la versión anterior.');return;}
@@ -160,7 +165,7 @@ async function start(kind,receipt=null){
  try{
   const draft=window.CimagrafProduction.state(),snapshot=receipt?JSON.parse(JSON.stringify(receipt.snapshot)):window.CimagrafArchive.snapshot();
   const previous=editing()&&job.kind===kind?job:null;
-  const pending={id:previous?.id||(kind==='excel'?draft.id+'-excel':crypto.randomUUID()),kind,created:receipt?.created||previous?.created||new Date().toISOString(),snapshot,draft,naming:previous?.naming||1};
+  const pending={id:previous?.id||(kind==='excel'?draft.id+'-excel':crypto.randomUUID()),kind,created:receipt?.created||previous?.created||new Date().toISOString(),snapshot,draft,naming:previous?.naming||1,...((kind==='excel'&&excelConfirmed||receipt?.excelConfirmed||receipt?.excelReceipt?.excelConfirmed)?{excelConfirmed:true}:{})};
   pending.cloudTarget=cloudTarget(receipt||previous,draft);
   if(receipt)pending[kind==='pdf'?'excelReceipt':'pdfReceipt']=receipt;
   const changes=currentCopy();
@@ -188,7 +193,43 @@ if(local){
   finally{authorizingFolder=false;refreshFolder();}
  });
 }
-$('multi-register').addEventListener('click',()=>start('excel',completedPDF()));
+function reviewList(title,items){
+ const section=document.createElement('section'),heading=document.createElement('h3'),list=document.createElement('ul');
+ heading.textContent=title;section.append(heading,list);
+ for(const item of items){const li=document.createElement('li');li.textContent=item;list.append(li);}
+ $('excel-review-content').append(section);
+}
+function showExcelReview(){
+ if(!window.CimagrafArchive.preflight())return;
+ const snapshot=window.CimagrafArchive.snapshot(),r=snapshot.result,content=$('excel-review-content');
+ const nf=value=>new Intl.NumberFormat('es-PE',{minimumFractionDigits:1,maximumFractionDigits:1}).format(Number(value)||0);
+ content.replaceChildren();
+ $('excel-review-confirm').disabled=false;
+ const warning=document.createElement('p');warning.id='excel-review-warning';
+ warning.textContent='Al confirmar, este grupo quedará bloqueado. Para corregir datos, cancela ahora y revísalos en la calculadora.';
+ content.append(warning);
+ reviewList('Registro',[
+  'Máquina: '+(r.machine||'—'),
+  'ID: '+(r.recordId||snapshot.group||'—'),
+  'Material: '+(r.paper||'—')+' · '+(r.gsm||'—')+' g/m²',
+  'Ancho: '+(snapshot.width||'—')+' mm',
+  'OP: '+(r.sourceOps||[]).map(o=>o.id).join(' · '),
+  'Total a devolver: '+nf(r.saldo)+' kg'
+ ]);
+ reviewList('Bobinas',r.loads.map(b=>b.id+(b.isPlantBalance?' (saldo anterior)':'')+' · '+(b.isPlantBalance?'Kg de saldo: ':'Lote '+(b.lot||'—')+' · SAP '+(b.sap||'—')+' · ')+nf(b.initial)+' kg'));
+ const comparison=window.CimagrafRecord?.comparison(r);
+ if(comparison)reviewList('Ahorro del grupo',[nf(comparison.kg)+' kg · '+(comparison.percent===null?'porcentaje pendiente':nf(comparison.percent)+'%')+' · '+comparison.status]);
+ $('excel-review').showModal();
+}
+$('multi-register').addEventListener('click',showExcelReview);
+$('excel-review-cancel').addEventListener('click',()=>$('excel-review').close());
+$('excel-review').addEventListener('cancel',event=>{$('excel-review').close();});
+$('excel-review-confirm').addEventListener('click',async()=>{
+ if(!$('excel-review').open)return;
+ $('excel-review-confirm').disabled=true;
+ $('excel-review').close();
+ await start('excel',completedPDF(),true);
+});
 $('multi-save-pdf').addEventListener('click',()=>{
  const receipt=completedExcel();
  return start('pdf',receipt);
@@ -214,7 +255,7 @@ window.addEventListener('storage',e=>{
  if(e.key!==KEY||running)return;
  try{
   const latest=JSON.parse(e.newValue||'null');
-  if(latest){job=latest;window.CimagrafArchive.restore(currentCopy()?.snapshot||job.snapshot);ui();message(editing()?'Puedes continuar editando los datos recuperados.':job.saved&&job.lockReleased?'Este registro ya se guardó.':'Hay un guardado pendiente. Puedes editar un borrador; Reintentar recupera la versión enviada.');}
+  if(latest){job=latest;window.CimagrafArchive.restore(currentCopy()?.snapshot||job.snapshot);ui();message(editing()?'Puedes continuar editando los datos recuperados.':finalized()?'Revisión confirmada: el grupo está bloqueado. Pulsa Reintentar para continuar el guardado.':job.saved&&job.lockReleased?'Este registro ya se guardó.':'Hay un guardado pendiente. Puedes editar un borrador; Reintentar recupera la versión enviada.');}
   else if(job){
    const old=JSON.parse(e.oldValue||'null'),changes=currentCopy()?.snapshot;job=null;ui();
    if(changes){
@@ -233,7 +274,7 @@ if(job){
   if(canCorrect()){job.editing=!returning;remember(job);}
   if(job.saved&&job.lockReleased&&job.kind!=='pdf'){window.CimagrafProduction.complete();job.draft=window.CimagrafProduction.state();remember(job);}
   window.CimagrafArchive.restore(currentCopy()?.snapshot||job.snapshot);ui();
-  message(editing()?'Recuperamos tus datos. Puedes editarlos y volver a guardar.':done()?'Excel y PDF guardados. Ya puedes iniciar la siguiente OP.':excelSaved()?'Excel guardado. Guarda el PDF para continuar.':pdfSaved()?'PDF guardado. Guarda el Excel para continuar.':'Recuperamos el grupo pendiente. Pulsa Reintentar para continuar sin duplicarlo.');
+  message(editing()?'Recuperamos tus datos. Puedes editarlos y volver a guardar.':finalized()?'Recuperamos la revisión confirmada. El grupo está bloqueado hasta completar el guardado.':done()?'Excel y PDF guardados. Ya puedes iniciar la siguiente OP.':excelSaved()?'Excel guardado. Guarda el PDF para continuar.':pdfSaved()?'PDF guardado. Guarda el Excel para continuar.':'Recuperamos el grupo pendiente. Pulsa Reintentar para continuar sin duplicarlo.');
   // Regreso de la autenticación corporativa iniciada con Guardar en Excel.
   if(returning&&!job.saved)guardedSave();
  }catch(e){message('No se pudo recuperar el grupo. Puedes editar; conserva los datos del navegador para revisar el pendiente.',true);$('multi-root').inert=false;}

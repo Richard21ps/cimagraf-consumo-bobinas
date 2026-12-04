@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="centrado-v26.css?v=2b90eeb">
 <link rel="stylesheet" href="unico-v27.css?v=e9da0329">
 <link rel="stylesheet" href="minimal-v28.css?v=72af7f10">
-<link rel="stylesheet" href="compact-v40.css?v=5.1.38">
+<link rel="stylesheet" href="compact-v40.css?v=5.1.39">
 <link rel="stylesheet" href="report-summary.css?v=5.1.34">
 <link rel="stylesheet" href="production.css?v=4.16.1">
 <link rel="stylesheet" href="labels.css?v=5.1.13">
@@ -188,6 +188,20 @@
     #save-progress-bar::-moz-progress-bar{border-radius:9px;background:linear-gradient(#81dca2,#32a967 45%,#187844);box-shadow:inset 0 1px 0 #c6f3d6,inset 0 -2px 0 #146039}
     #save-progress.is-error #save-progress-label{color:#a52531}
     @media(prefers-reduced-motion:reduce){#save-progress-bar::-webkit-progress-value{transition:none}}
+    #excel-review{width:min(680px,calc(100% - 28px));max-height:min(86vh,820px);overflow:auto;border:1px solid #ccd9e0;border-radius:18px;padding:0;background:#fff;color:#20394a;box-shadow:0 18px 55px #142e4352}
+    #excel-review::backdrop{background:#122a3dcc}
+    #excel-review header{padding:20px 24px;background:#f1f6f9;border-bottom:1px solid #d9e3e9}
+    #excel-review h2{margin:0;color:#17384d;font-size:22px}
+    #excel-review p{margin:7px 0 0;color:#617583}
+    #excel-review-content{padding:18px 24px}
+    #excel-review-content h3{font-size:15px;margin:16px 0 7px;color:#234b64}
+    #excel-review-content ul{margin:0;padding-left:20px}
+    #excel-review-content li{margin:5px 0;color:#3e5665}
+    #excel-review-warning{padding:12px 14px;background:#fff8e9;border-left:4px solid #d4a94d;border-radius:6px;color:#695528!important;font-weight:650}
+    #excel-review .excel-review-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;padding:14px 24px 22px}
+    #excel-review-cancel{background:#f3f6f8;color:#345568;border:1px solid #c8d6df}
+    #excel-review-confirm{background:#16734e;color:#fff;border:1px solid #126243;font-weight:750}
+    .multi-editor.is-finalized,.warehouse-entry.is-finalized{opacity:.86}
     #cloud-panel #cloud-edit{color:#fff;background:#a52531;border-color:#a52531}
     #cloud-panel #cloud-edit:hover{background:#851b25;border-color:#851b25}
     #cloud-next:not([hidden]){display:block;margin:12px 0 0 auto}
@@ -228,7 +242,7 @@
         <div id="machine-start-confirm" class="machine-start-confirm" hidden><p>La máquina quedará fija en esta PC. Se limpiará el formulario actual y las pruebas guardadas se conservarán en su carpeta. Los nuevos registros irán a Producción.</p><button id="machine-start-confirm-button" type="button">Activar esta máquina</button> <button id="machine-start-cancel" type="button">Seguir en pruebas</button></div>
         </div></details>
       </section>
-      <div class="multi-layout"><div class="multi-editor">
+      <div class="multi-layout"><div class="multi-editor" id="multi-editor">
       <div class="multi-block">
         <h3>1 · Datos del material y grupo</h3>
         <div class="multi-grid material-grid">
@@ -336,7 +350,7 @@
 
   <section id="print-summary" class="print-summary cimagraf-report" aria-label="Rótulos para imprimir"></section>
   <script src="materials.js?v=5.1.12"></script>
-  <script src="record-data.js?v=5.1.38"></script>
+  <script src="record-data.js?v=5.1.39"></script>
   <!-- Motor incluido en HTML para evitar que el navegador ejecute una versión antigua del JS. -->
 <script>
 (() => {
@@ -914,6 +928,11 @@ window.CimagrafArchive={
 })();
 </script>
   
+<dialog id="excel-review" aria-labelledby="excel-review-title">
+ <header><h2 id="excel-review-title">Revisión final antes de guardar</h2><p>Confirma que estos datos corresponden al grupo que vas a registrar.</p></header>
+ <div id="excel-review-content"></div>
+ <div class="excel-review-actions"><button class="multi-button" id="excel-review-cancel" type="button">Volver a revisar</button><button class="multi-primary" id="excel-review-confirm" type="button">Confirmar y guardar Excel</button></div>
+</dialog>
 <section class="cloud-pdf-panel" id="cloud-panel" aria-labelledby="cloud-heading">
  <strong id="cloud-heading">Registro local</strong>
  <p id="cloud-status" role="status" aria-live="polite">Elige la carpeta de la máquina para guardar Excel y PDF.</p>
@@ -928,8 +947,8 @@ window.CimagrafArchive={
 <script>window.CimagrafLocalMode=true;</script>
 <script src="machine-registry.js?v=4.16.3"></script>
 <script src="production.js?v=5.1.25"></script>
-<script src="local-store.js?v=5.1.38"></script>
-<script src="cloud-excel.js?v=5.1.38"></script>
+<script src="local-store.js?v=5.1.39"></script>
+<script src="cloud-excel.js?v=5.1.39"></script>
 <script src="updates.js?v=5.1.35"></script>
 </body>
 </html>

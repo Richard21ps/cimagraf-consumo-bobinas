@@ -3,8 +3,8 @@ const {CimagrafRegistry:registry}=require('../machine-registry.js');
 const {calculate}=require('./excel-fixture.cjs');
 function storage(){const m=new Map();return {getItem:k=>m.get(k)||null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)};}
 function ui({local=storage(),session=storage(),failure='',query='',hold=false,sharePoint=false,localMode=false,authorized=new Set(),savedFolders=new Set(),allowRenewal=true}={}){
- const nodes={},handlers={},events={},document={getElementById:id=>node(id)};const routes=[];let folderPicks=0,renewals=0,connections=0,saves=0,resets=0,prints=0,restores=0,pdfSaves=0,lastSaved,release,fail=failure;
- const node=id=>nodes[id]??={value:'',hidden:false,disabled:false,inert:false,open:false,textContent:'',classList:{toggle(name,on){this[name]=on;}},addEventListener:(kind,fn)=>handlers[id+':'+kind]=fn,removeAttribute(k){delete this[k];}};
+ const nodes={},handlers={},events={},document={getElementById:id=>node(id),createElement:tag=>({tag,textContent:'',children:[],append(...items){this.children.push(...items);},replaceChildren(...items){this.children=[...items];}})};const routes=[];let folderPicks=0,renewals=0,connections=0,saves=0,resets=0,prints=0,restores=0,pdfSaves=0,lastSaved,release,fail=failure;
+ const node=id=>nodes[id]??={value:'',hidden:false,disabled:false,inert:false,open:false,textContent:'',classList:{toggle(name,on){this[name]=on;}},addEventListener:(kind,fn)=>handlers[id+':'+kind]=fn,replaceChildren(){this.children=[];},append(...items){this.children=(this.children||[]).concat(items);},removeAttribute(k){delete this[k];},showModal(){this.open=true;},close(){this.open=false;}};
  let snapshot={result:JSON.parse(JSON.stringify(calculate())),ops:[{id:'D13924'}],rolls:[],paper:'Bond',gsm:75,width:480,group:'PRUEBA · KIRIN 1C - 01'};
  const targets=[];
  const window={addEventListener:(name,fn)=>events[name]=fn,CimagrafRegistry:registry,CimagrafSharePointDestination:sharePoint?{}:null,CimagrafLocalMode:localMode,
@@ -16,24 +16,24 @@ function ui({local=storage(),session=storage(),failure='',query='',hold=false,sh
  };
  const context={window,document,localStorage:local,sessionStorage:session,crypto:require('node:crypto').webcrypto,navigator:{},URL,location:{hash:query,search:''},console};
  vm.createContext(context);for(const file of ['production.js','cloud-excel.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'..',file),'utf8'),context);
- return {folderStats:()=>({folderPicks,renewals}),window,local,session,node,events,routes,targets,choose:machine=>{node('machine-select').value=machine;handlers['machine-select:change']();},click:id=>id==='local-folder'?new Promise(resolve=>setImmediate(resolve)).then(()=>handlers[id+':click']()):handlers[id+':click'](),fail:value=>fail=value,finish:()=>release?.(),edit:fn=>{fn(snapshot);handlers['multi-root:input']();},snapshot:()=>structuredClone(snapshot),lastSaved:()=>lastSaved,stats:()=>({connections,saves,resets,prints,restores,pdfSaves}),settle:async()=>{for(let i=0;i<20;i++)await new Promise(r=>setImmediate(r));}};
+ return {folderStats:()=>({folderPicks,renewals}),window,local,session,node,events,routes,targets,choose:machine=>{node('machine-select').value=machine;handlers['machine-select:change']();},click:id=>{if(id==='local-folder')return new Promise(resolve=>setImmediate(resolve)).then(()=>handlers[id+':click']());const result=handlers[id+':click']();if(id==='multi-register'&&handlers['excel-review-confirm:click'])return Promise.resolve(result).then(()=>handlers['excel-review-confirm:click']());return result;},openReview:()=>handlers['multi-register:click'](),fail:value=>fail=value,finish:()=>release?.(),edit:fn=>{fn(snapshot);handlers['multi-root:input']();},snapshot:()=>structuredClone(snapshot),lastSaved:()=>lastSaved,stats:()=>({connections,saves,resets,prints,restores,pdfSaves}),settle:async()=>{for(let i=0;i<20;i++)await new Promise(r=>setImmediate(r));}};
 }
 test('Un clic guarda; siguiente grupo incrementa pruebas y desbloquea el editor',async()=>{
  const f=ui();f.choose('kirin-1c');await f.click('multi-register');
- assert.equal(f.stats().saves,1);assert.equal(f.node('cloud-next').hidden,true);assert.equal(f.node('multi-root').inert,false);
+ assert.equal(f.stats().saves,1);assert.equal(f.node('cloud-next').hidden,true);assert.equal(f.node('multi-editor').inert,true);assert.equal(f.node('cloud-edit').hidden,true);
  await f.click('multi-register');assert.equal(f.stats().saves,1);
  await f.click('multi-save-pdf');assert.equal(f.node('cloud-next').hidden,false);
- f.click('cloud-next');assert.equal(f.stats().resets,1);assert.equal(f.node('multi-root').inert,false);assert.equal(f.local.getItem('cimagraf-excel-pending-v1'),null);
+ f.click('cloud-next');assert.equal(f.stats().resets,1);assert.equal(f.node('multi-editor').inert,false);assert.equal(f.local.getItem('cimagraf-excel-pending-v1'),null);
  assert.equal(f.window.CimagrafProduction.metadata().recordId,'PRUEBA · KIRIN 1C - 02');
 });
-test('Error antes de guardar permite corregir sin perder la asignación ni gastar ID',async()=>{
+test('Error antes de guardar permite reintentar la revisión congelada sin gastar ID',async()=>{
  const f=ui({failure:'auth'});f.choose('kirin-4c');await f.click('multi-register');
- assert.equal(f.stats().saves,0);assert.equal(f.node('cloud-edit').hidden,false);f.click('cloud-edit');assert.equal(f.node('multi-root').inert,false);
+ assert.equal(f.stats().saves,0);assert.equal(f.node('cloud-edit').hidden,true);assert.equal(f.node('multi-editor').inert,true);assert.equal(f.node('cloud-retry').hidden,false);
  assert.equal(f.window.CimagrafProduction.metadata().recordId,'PRUEBA · KIRIN 4C - 01');
 });
 test('Fallo parcial conserva grupo y número; reintento confirma una sola vez',async()=>{
  const f=ui({failure:'partial'});f.choose('kirin-1c');await f.click('multi-register');
- assert.equal(f.node('cloud-edit').hidden,false);assert.equal(f.node('cloud-next').hidden,true);assert.equal(f.node('cloud-retry').hidden,false);
+ assert.equal(f.node('cloud-edit').hidden,true);assert.equal(f.node('multi-editor').inert,true);assert.equal(f.node('cloud-next').hidden,true);assert.equal(f.node('cloud-retry').hidden,false);
  assert.equal(f.window.CimagrafProduction.metadata().recordId,'PRUEBA · KIRIN 1C - 01');
  f.fail('');await f.click('cloud-retry');assert.equal(f.node('cloud-next').hidden,true);assert.equal(f.node('cloud-retry').hidden,true);
 });
@@ -94,18 +94,17 @@ test('Error de Microsoft muestra detalle sin perder el grupo; el reintento exito
  const error=Object.assign(Error('Microsoft no confirmó la operación (invalidRequest).'),{details:{step:'Abrir la carpeta',status:400,code:'invalidRequest',microsoftMessage:'ObjectHandle is Invalid',requestId:'referencia-123'}});
  const f=ui({failure:error});f.choose('kirin-1c');await f.click('multi-register');
  assert.equal(f.node('cloud-error-details').hidden,false);assert.match(f.node('cloud-error-info').textContent,/ObjectHandle is Invalid/);assert.match(f.node('cloud-error-info').textContent,/referencia-123/);
- assert.ok(f.local.getItem('cimagraf-excel-pending-v1'));assert.equal(f.node('cloud-edit').hidden,false);
+ assert.ok(f.local.getItem('cimagraf-excel-pending-v1'));assert.equal(f.node('cloud-edit').hidden,true);assert.equal(f.node('multi-editor').inert,true);
  f.fail('');await f.click('cloud-retry');assert.equal(f.node('cloud-error-details').hidden,true);assert.equal(f.node('cloud-next').hidden,true);
 });
 
-test('Conexión fallida desbloquea automáticamente; guardar usa los datos corregidos y la misma clave',async()=>{
+test('Tras confirmar el Excel, la conexión fallida deja el grupo bloqueado y permite reintentar',async()=>{
  const f=ui({failure:'auth'});f.choose('kirin-1c');await f.click('multi-register');
- assert.equal(f.node('multi-root').inert,false);
- const pending=JSON.parse(f.local.getItem('cimagraf-excel-pending-v1'));assert.equal(pending.editing,true);
- f.edit(s=>{s.ops[0].id='D-CORREGIDA';s.result.sourceOps[0].id='D-CORREGIDA';});
- f.fail('');await f.click('multi-register');
- assert.equal(f.lastSaved().snapshot.ops[0].id,'D-CORREGIDA');assert.equal(f.lastSaved().id,pending.id);assert.equal(f.stats().saves,1);
- assert.equal(f.node('multi-root').inert,false);
+ const pending=JSON.parse(f.local.getItem('cimagraf-excel-pending-v1'));
+ assert.equal(pending.excelConfirmed,true);assert.equal(f.node('multi-editor').inert,true);assert.equal(f.node('cloud-edit').hidden,true);
+ f.fail('');await f.click('cloud-retry');
+ assert.equal(f.lastSaved().snapshot.ops[0].id,'D13924');assert.equal(f.lastSaved().id,pending.id);assert.equal(f.stats().saves,1);
+ assert.equal(f.node('multi-editor').inert,true);
 });
 test('Recargar después de corregir conserva incluso campos incompletos y deja editar',async()=>{
  const first=ui({failure:'auth'});first.choose('kirin-4c');await first.click('multi-register');
@@ -127,15 +126,18 @@ test('PDF fallido antes de escribir permite corregir y guardar PDF sin registrar
  assert.equal(f.lastSaved().snapshot.result.loads[0].lot,'LOTE-CORREGIDO');assert.equal(f.stats().pdfSaves,1);assert.equal(f.stats().saves,0);
  assert.equal(f.window.CimagrafProduction.metadata().recordId,'PRUEBA · KIRIN 1C - 01');
 });
-test('Volver para corregir conserva el borrador; una escritura parcial sigue protegida',async()=>{
- const f=ui({failure:'auth'});f.choose('kirin-1c');await f.click('multi-register');f.click('cloud-edit');
- assert.equal(f.node('multi-root').inert,false);assert.ok(f.local.getItem('cimagraf-excel-pending-v1'));
- f.fail('partial');await f.click('multi-register');assert.equal(f.node('multi-root').inert,false);assert.equal(f.node('cloud-edit').hidden,false);
- f.click('cloud-edit');assert.equal(f.node('multi-root').inert,false);
+test('La ventana de revisión permite volver a corregir antes de confirmar; al confirmar bloquea',async()=>{
+ const f=ui();f.choose('kirin-1c');f.openReview();
+ assert.equal(f.node('excel-review').open,true);assert.equal(f.stats().saves,0);assert.equal(f.local.getItem('cimagraf-excel-pending-v1'),null);
+ f.click('excel-review-cancel');assert.equal(f.node('excel-review').open,false);assert.equal(f.node('multi-editor').inert,false);
+ f.openReview();await f.click('excel-review-confirm');
+ assert.equal(f.node('multi-editor').inert,true);assert.equal(f.node('cloud-edit').hidden,true);assert.equal(f.stats().saves,1);
+ f.fail('partial');await f.click('cloud-retry');
+ assert.equal(f.node('multi-editor').inert,true);assert.equal(f.node('cloud-edit').hidden,true);
 });
-test('PDF fallido después de confirmar Excel conserva la instantánea guardada y permite editar un borrador',async()=>{
+test('PDF fallido después de confirmar Excel conserva la instantánea y mantiene bloqueado el grupo',async()=>{
  const f=ui();f.choose('kirin-1c');await f.click('multi-register');f.fail('auth');await f.click('multi-save-pdf');
- assert.equal(f.node('multi-root').inert,false);assert.equal(f.node('cloud-edit').hidden,false);
+ assert.equal(f.node('multi-editor').inert,true);assert.equal(f.node('cloud-edit').hidden,true);
  f.fail('');await f.click('cloud-retry');assert.equal(f.stats().saves,1);assert.equal(f.node('cloud-next').hidden,false);
 });
 
@@ -199,7 +201,7 @@ test('PDF primero: persiste al reabrir, el Excel usa los datos confirmados y amb
  assert.equal(f.node('multi-save-pdf').classList['save-confirmed'],true);
  assert.equal(f.node('multi-register').classList['save-confirmed'],false);
  assert.equal(f.node('cloud-next').hidden,true);f.click('cloud-next');assert.equal(f.stats().resets,0);
- f.edit(s=>{s.ops[0].id='OTRA-OP';s.result=null;});
+ f.edit(s=>{s.ops[0].id='OTRA-OP';s.result.sourceOps[0].id='OTRA-OP';});
  const g=ui({local:f.local,session:f.session});
  assert.equal(g.node('multi-save-pdf').classList['save-confirmed'],true);
  await g.click('multi-register');
