@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="centrado-v26.css?v=2b90eeb">
 <link rel="stylesheet" href="unico-v27.css?v=e9da0329">
 <link rel="stylesheet" href="minimal-v28.css?v=72af7f10">
-<link rel="stylesheet" href="compact-v40.css?v=5.1.39">
+<link rel="stylesheet" href="compact-v40.css?v=5.1.40">
 <link rel="stylesheet" href="report-summary.css?v=5.1.34">
 <link rel="stylesheet" href="production.css?v=4.16.1">
 <link rel="stylesheet" href="labels.css?v=5.1.13">
@@ -230,7 +230,7 @@
     </div></header>
 
     <section class="multi-workspace" id="multi-root" aria-label="Cálculo avanzado de OP y bobinas">
-      <p class="multi-muted" id="motor-version">Calculadora de producción · versión 5.1.38</p>
+      <p class="multi-muted" id="motor-version">Calculadora de producción · versión 5.1.40</p>
       <h2>Consumo y devolución de bobinas por OP</h2>
       <section class="machine-toolbar" aria-label="Máquina y numeración">
         <strong id="machine-name">Asigna esta computadora</strong><span id="machine-mode" class="machine-mode">PRUEBAS</span>
@@ -258,7 +258,7 @@
       </div>
       <div class="multi-block">
         <h3>2 · Órdenes de producción</h3>
-        <p class="multi-muted">Completa los datos de la OP, luego set up y corrida. Marca calibración solo si la hubo.</p>
+        <p class="multi-muted">Completa la OP y marca calibración solo si la hubo. Antes de guardar, usa «Cancelar OP» si se digitó mal o el trabajo fue suspendido.</p>
         <div id="multi-op-list"></div>
         <button class="multi-button" id="multi-add-op" type="button">+ Agregar OP</button>
       </div>
@@ -350,7 +350,7 @@
 
   <section id="print-summary" class="print-summary cimagraf-report" aria-label="Rótulos para imprimir"></section>
   <script src="materials.js?v=5.1.12"></script>
-  <script src="record-data.js?v=5.1.39"></script>
+<script src="record-data.js?v=5.1.40"></script>
   <!-- Motor incluido en HTML para evitar que el navegador ejecute una versión antigua del JS. -->
 <script>
 (() => {
@@ -399,6 +399,21 @@ function refreshCoreTareNotes(){
 }
 
 function blankRoll(id='Bobina 1',width=''){return {id,lot:'',sap:'',description:'',kg:'',width,scrap:'0',coreGross:'0',coreTare:'',isPlantBalance:false};}
+function blankOp(){return {id:'',books:'',copies:'',advance:'',setupBooks:'0',calibration:false,stops:'0'};}
+function opHasData(o){return [o.id,o.books,o.copies,o.advance].some(value=>String(value??'').trim()!=='')||Number(o.setupBooks??0)>0||!!o.calibration||Number(o.stops??0)>0;}
+function cancelOp(index){
+ const op=ops[index];if(!op)return false;
+ if(window.CimagrafSaveUI?.isSaving?.()||window.CimagrafSaveUI?.blocked?.()){
+  $('multi-error').textContent='Este grupo ya tiene un guardado iniciado o confirmado. No se puede cancelar la OP desde aquí.';
+  $('multi-error').hidden=false;return false;
+ }
+ const number=String(op.id??'').trim(),title=number?'la OP '+number:'esta OP';
+ if(!window.confirm('¿Cancelar '+title+'? Se borrarán sus datos y no aparecerá en el cálculo, Excel ni PDF. La fila quedará lista para ingresar otra OP. Cancélala antes de confirmar el guardado de Excel.'))return false;
+ ops[index]=blankOp();markDirty();redraw();scheduleAuto();
+ root.dispatchEvent(new Event('input',{bubbles:true}));
+ root.querySelector('[data-op="'+index+'"][data-field="id"]')?.focus();
+ return true;
+}
 function rollHTML(o,i){
  const balance=i===0&&o.isPlantBalance===true, attrs=' data-roll="'+i+'" data-field="';
  const kg=field(balance?'Kg de saldo':'Kg iniciales netos',o.kg,'type="number" min="0" step="any"'+attrs+'kg"');
@@ -417,7 +432,7 @@ function rollHTML(o,i){
 }
 function redraw(){
  rolls.forEach((roll,i)=>{roll.id='Bobina '+(i+1);if(i>0)roll.isPlantBalance=false;});
- $('multi-op-list').innerHTML=ops.map((o,i)=>'<div class="multi-row op-process-row"><div class="multi-row-head"><strong>OP '+(i+1)+'</strong><button class="multi-remove" data-kind="op" data-remove="'+i+'" type="button" '+(ops.length===1?'disabled':'')+'>Quitar OP</button></div><div class="multi-row-fields op-process-groups"><div class="op-phase-group op-group-info"><h4 class="op-phase-title" id="op-phase-info-'+i+'">Datos de OP</h4><fieldset class="op-phase op-phase-info" aria-labelledby="op-phase-info-'+i+'"><div class="op-phase-fields">'
+ $('multi-op-list').innerHTML=ops.map((o,i)=>{const action=opHasData(o)?'<button class="multi-remove cancel-op-button" data-cancel-op="'+i+'" type="button">Cancelar OP</button>':ops.length>1?'<button class="multi-remove" data-kind="op" data-remove="'+i+'" type="button">Quitar fila</button>':'';return '<div class="multi-row op-process-row"><div class="multi-row-head"><strong>OP '+(i+1)+'</strong>'+action+'</div><div class="multi-row-fields op-process-groups"><div class="op-phase-group op-group-info"><h4 class="op-phase-title" id="op-phase-info-'+i+'">Datos de OP</h4><fieldset class="op-phase op-phase-info" aria-labelledby="op-phase-info-'+i+'"><div class="op-phase-fields">'
   +field('Número de OP',o.id,'data-op="'+i+'" data-field="id" placeholder="OP" maxlength="45"')
   +field('Número de pliegos',o.copies,'type="number" min="1" step="1" data-op="'+i+'" data-field="copies"')
   +field('Avance (mm)',o.advance,'type="number" min="0" step="any" data-op="'+i+'" data-field="advance"')
@@ -427,7 +442,7 @@ function redraw(){
   +'</div></fieldset></div><div class="op-phase-group op-group-run"><h4 class="op-phase-title" id="op-phase-run-'+i+'">Corrida</h4><fieldset class="op-phase op-phase-run" aria-labelledby="op-phase-run-'+i+'"><div class="op-phase-fields">'
   +field('Libros · corrida',o.books,'type="number" min="1" step="1" data-op="'+i+'" data-field="books"')
   +field('Paradas',o.stops??'0','type="number" min="0" step="1" data-op="'+i+'" data-field="stops"')
-  +'</div></fieldset></div></div></div>').join('');
+  +'</div></fieldset></div></div></div>';}).join('');
  $('multi-roll-list').innerHTML=rolls.map(rollHTML).join('');
  refreshCoreTareNotes();renderRollUsage(result);
 }
@@ -487,6 +502,8 @@ root.addEventListener('change',e=>{
 });
 root.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
+ const cancel=b.dataset.cancelOp;
+ if(cancel!==undefined){cancelOp(Number(cancel));return;}
  const remove=b.dataset.remove;
  if(remove!==undefined){
   const index=Number(remove),isRoll=b.dataset.kind==='roll',data=isRoll?rolls:ops;
@@ -500,7 +517,7 @@ root.addEventListener('click',e=>{
   }
  }
 });
-$('multi-add-op').addEventListener('click',()=>{ops.push({id:'',books:'',copies:'',advance:'',setupBooks:'0',calibration:false,stops:'0'});markDirty();redraw();scheduleAuto();});
+$('multi-add-op').addEventListener('click',()=>{ops.push(blankOp());markDirty();redraw();scheduleAuto();});
 $('multi-add-roll').addEventListener('click',()=>{rolls.push(blankRoll('Bobina '+(rolls.length+1),selectedWidth()));markDirty();redraw();scheduleAuto();});
 const WIDTH_CATALOG_KEY='cimagraf-widths-v2';
 const MACHINE_WIDTHS={
@@ -947,8 +964,8 @@ window.CimagrafArchive={
 <script>window.CimagrafLocalMode=true;</script>
 <script src="machine-registry.js?v=4.16.3"></script>
 <script src="production.js?v=5.1.25"></script>
-<script src="local-store.js?v=5.1.39"></script>
-<script src="cloud-excel.js?v=5.1.39"></script>
+<script src="local-store.js?v=5.1.40"></script>
+<script src="cloud-excel.js?v=5.1.40"></script>
 <script src="updates.js?v=5.1.35"></script>
 </body>
 </html>
