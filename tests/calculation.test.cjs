@@ -110,3 +110,22 @@ test('Las filas de bobinas ya no construyen motivos ni áreas de lonjas',()=>{
  assert.doesNotMatch(source,/problemControls|roll-problems|data-area|data-problem/);
  assert.match(source,/Lonjas \(kg\)/);
 });
+const cancelStart=html.indexOf('function blankOp()'),cancelEnd=html.indexOf('\nfunction rollHTML(',cancelStart);
+const cancelSource=html.slice(cancelStart,cancelEnd);
+test('Cancelar OP limpia solo su fila y la deja fuera del grupo guardable',()=>{
+ const ops=[{id:'D-CANCELADA',books:'500',copies:'92',advance:'200',setupBooks:'2',calibration:true,stops:'4'},{id:'D-SE-CONSERVA',books:'250',copies:'80',advance:'180',setupBooks:'0',calibration:false,stops:'0'}];
+ let approved=true,prompt='',dirty=0,redraws=0,scheduled=0,persisted=0,focused=0;
+ const context={ops,window:{CimagrafSaveUI:{isSaving:()=>false,blocked:()=>false},confirm:text=>{prompt=text;return approved;}},$:(id)=>({textContent:'',hidden:true}),markDirty:()=>dirty++,redraw:()=>redraws++,scheduleAuto:()=>scheduled++,root:{dispatchEvent:()=>persisted++,querySelector:()=>({focus:()=>focused++})},Event:class{constructor(type,options){this.type=type;this.bubbles=options.bubbles;}}};
+ vm.createContext(context);
+ const cancelled=vm.runInContext(cancelSource+';cancelOp(0)',context);
+ assert.equal(cancelled,true);assert.equal(ops.length,2);assert.equal(ops[0].id,'');assert.equal(ops[0].books,'');assert.equal(ops[1].id,'D-SE-CONSERVA');
+ assert.equal(vm.runInContext('opHasData(ops[0])',context),false);assert.match(prompt,/no aparecerá en el cálculo, Excel ni PDF/);
+ assert.equal(dirty,1);assert.equal(redraws,1);assert.equal(scheduled,1);assert.equal(persisted,1);assert.equal(focused,1);
+ assert.match(html,/data-cancel-op=/);assert.match(html,/Cancelar OP/);
+ approved=false;const prior=JSON.stringify(ops),second=vm.runInContext('cancelOp(1)',context);assert.equal(second,false);assert.equal(JSON.stringify(ops),prior);
+});
+test('Cancelar OP se bloquea si ya empezó o se confirmó un guardado',()=>{
+ const ops=[{id:'D123',books:'500',copies:'92',advance:'200',setupBooks:'0',calibration:false,stops:'0'}];let confirms=0;
+ const context={ops,window:{CimagrafSaveUI:{isSaving:()=>false,blocked:()=>true},confirm:()=>{confirms++;return true;}},$:()=>({textContent:'',hidden:true}),markDirty(){},redraw(){},scheduleAuto(){},root:{dispatchEvent(){},querySelector(){return null;}},Event:class{}};
+ vm.createContext(context);assert.equal(vm.runInContext(cancelSource+';cancelOp(0)',context),false);assert.equal(ops[0].id,'D123');assert.equal(confirms,0);
+});
